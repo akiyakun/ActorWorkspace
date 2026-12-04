@@ -16,6 +16,7 @@ namespace ActorWorkspace.ArcaneLedger.Tests
 
             public float InvincibleTimeOnHit;
             public bool Filter = true;
+            public bool ReduceLife = true;
             public int DamagedCount;
             public int DefeatedCount;
             public ALDamageRejectReason LastDamagedReason;
@@ -23,6 +24,7 @@ namespace ActorWorkspace.ArcaneLedger.Tests
             protected override bool FilterDamage(ref ALDamageInfo info) => Filter;
             protected override float CalcDamage(in ALDamageInfo info) => info.Value * 2.0f;
             protected override float GetInvincibleTimeOnHit(in ALDamageInfo info) => InvincibleTimeOnHit;
+            protected override bool ShouldReduceLife(in ALDamageInfo info) => ReduceLife;
             protected override void OnDamaged(in ALDamagedArgs args)
             {
                 DamagedCount++;
@@ -298,6 +300,42 @@ namespace ActorWorkspace.ArcaneLedger.Tests
             Assert.AreEqual(10.0f, health.Current);
             Assert.AreEqual(0, processor.DamagedCount);
             Assert.AreEqual(0, damagedEventCount);
+        }
+
+        [Test]
+        public void ShouldReduceLifeがfalseなら_受けて知らせるがHPは減らない()
+        {
+            processor.ReduceLife = false;
+            processor.InvincibleTimeOnHit = 1.0f;
+
+            var result = processor.ApplyDamage(ALDamageInfo.Hit(1.5f, attacker));
+
+            Assert.IsTrue(result.Applied);
+            Assert.AreEqual(ALDamageRejectReason.None, result.Reason);
+            Assert.AreEqual(3.0f, result.Damage);
+            Assert.AreEqual(10.0f, result.LifeBefore);
+            Assert.AreEqual(10.0f, result.LifeAfter);
+            Assert.AreEqual(10.0f, health.Current);
+            Assert.AreEqual(1.0f, health.InvincibleTime);
+            Assert.AreEqual(1, processor.DamagedCount);
+            Assert.AreEqual(1, damagedEventCount);
+            Assert.AreEqual(1, dealtEventCount);
+        }
+
+        [Test]
+        public void ShouldReduceLifeがfalseなら_HPより大きなダメージでも倒れない()
+        {
+            processor.ReduceLife = false;
+
+            var result = processor.ApplyDamage(ALDamageInfo.Hit(100.0f, attacker));
+
+            Assert.IsTrue(result.Applied);
+            Assert.IsFalse(result.Killed);
+            Assert.AreEqual(10.0f, health.Current);
+            Assert.IsTrue(health.IsAlive);
+            Assert.AreEqual(0, processor.DefeatedCount);
+            Assert.AreEqual(0, defeatedEventCount);
+            Assert.AreEqual(0, killedEventCount);
         }
 
         [Test]

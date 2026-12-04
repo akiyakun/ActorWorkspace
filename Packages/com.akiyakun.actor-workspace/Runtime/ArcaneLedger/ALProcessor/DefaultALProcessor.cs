@@ -145,6 +145,7 @@ namespace ActorWorkspace.ArcaneLedger
         // 5. 攻撃(Hit)なら GetInvincibleTimeOnHit() の時間だけ無敵にする(ダメージが 0 でも)
         // 6. ダメージが 0 以下なら HP を減らさない(Zero。OnDamaged は出す)
         // 7. HP を減らし、OnDamaged・OnDealtDamage を出す。HP が 0 になったら倒れて OnDefeated・OnKilled を出す
+        //    ShouldReduceLife() が false なら HP は減らさず、受けたことにする(Applied。LifeAfter は LifeBefore のまま、倒れない)
         // 知らせる順番は、virtual(OnDamaged()・OnDefeated())が先で、イベントがあと
         public virtual ALDamageResult ApplyDamage(ALDamageInfo info)
         {
@@ -170,7 +171,8 @@ namespace ActorWorkspace.ArcaneLedger
                 return zero;
             }
 
-            health.Current = Mathf.Max(0.0f, life - info.Value);
+            bool reduceLife = ShouldReduceLife(in info);
+            if (reduceLife) health.Current = Mathf.Max(0.0f, life - info.Value);
             var result = new ALDamageResult()
             {
                 Applied = true,
@@ -178,7 +180,7 @@ namespace ActorWorkspace.ArcaneLedger
                 Damage = info.Value,
                 LifeBefore = life,
                 LifeAfter = health.Current,
-                Killed = health.Current <= 0.0f,
+                Killed = reduceLife && health.Current <= 0.0f,
             };
             if (result.Killed) health.IsAlive = false;
 
@@ -224,6 +226,8 @@ namespace ActorWorkspace.ArcaneLedger
         protected virtual float CalcDamage(in ALDamageInfo info) => info.Value;
         // 計算したあとの調整(HP が 1 より下がらない など)
         protected virtual void ModifyDamage(ref ALDamageInfo info) { }
+        // 受けたダメージの分だけ HP を減らすか(false なら減らさない。受けたことにはなり、知らせも出る。デバッグ用など)
+        protected virtual bool ShouldReduceLife(in ALDamageInfo info) => true;
         // 攻撃(Hit)を受けたときの無敵時間(秒)。0 なら無敵にならない
         protected virtual float GetInvincibleTimeOnHit(in ALDamageInfo info) => 0.0f;
         // ダメージを受けた(計算したダメージが 0 のときも呼ばれる。args.Result.Reason が Zero)
