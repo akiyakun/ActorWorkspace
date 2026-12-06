@@ -19,6 +19,10 @@ namespace ActorWorkspace.ArcaneLedger
 
         protected EventBag eventBag = new();
 
+        // デバッグ用(無ければ null。ゲーム側のデバッグ用のコードが SetDebugger で渡す)
+        protected IALProcessorDebugger? debugger;
+        public IALProcessorDebugger? Debugger => debugger;
+
         // 設定(ステータスの表の大きさ・最大 HP と移動速度のステータスの ID。ゲーム側が override する)
         public virtual ALProcessorConfig Config => ALProcessorConfig.Default;
 
@@ -62,7 +66,19 @@ namespace ActorWorkspace.ArcaneLedger
 
         public virtual void Dispose()
         {
+            SetDebugger(null);
             eventBag.Dispose();
+        }
+
+        // デバッグ用のものを渡す(null で外す)。前のものには OnDetached、新しいものには OnAttached を呼ぶ
+        public void SetDebugger(IALProcessorDebugger? value)
+        {
+            if (debugger == value) return;
+            var previous = debugger;
+            debugger = null;
+            previous?.OnDetached();
+            debugger = value;
+            debugger?.OnAttached(this);
         }
 
         public virtual void Prepare()
