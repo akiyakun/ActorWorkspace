@@ -111,6 +111,11 @@ namespace ActorWorkspace.Tests
             return false;
         }
 
+        public bool IsPlayingAnimationTag(string tag, int track = 0)
+        {
+            return false;
+        }
+
         public IAWTrack? GetTrack(int trackIndex)
         {
             return track;
