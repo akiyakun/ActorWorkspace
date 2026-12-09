@@ -65,6 +65,11 @@ namespace ActorWorkspace
         public bool IsPlayingAnimation(int nameHash, int track = 0);
         public bool IsPlayingAnimation(string name, int track = 0);
 
+        // 今のアニメーションに tag が付いているか(Mecanim では Animator のステートの Tag)
+        // - 遷移の途中は、遷移先のアニメーションで決める(遷移元から抜ける途中は、もう遷移元にいないとみなす)
+        // - Tag の仕組みが無い実装・再生していないときは false
+        public bool IsPlayingAnimationTag(string tag, int track = 0);
+
         public IAWTrack? GetTrack(int trackIndex);
 
 

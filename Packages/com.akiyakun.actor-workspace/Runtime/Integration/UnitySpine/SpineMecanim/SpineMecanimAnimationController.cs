@@ -508,6 +508,19 @@ namespace ActorWorkspace.UnitySpine
             return currentState.shortNameHash == nameHash;
         }
 
+        // 今のステート(遷移の途中は遷移先のステート)の Tag が tag か
+        // MEMO: 遷移元から抜ける途中に遷移元の Tag を見ると、遷移先に入った瞬間に結果が変わるので、遷移先で決める
+        public override bool IsPlayingAnimationTag(string tag, int track = 0)
+        {
+            // MEMO: 止めている間(Stop() で animator.enabled = false)・非アクティブの間は、ステートを読まない
+            if (animator.isActiveAndEnabled == false) return false;
+
+            AnimatorStateInfo state = animator.IsInTransition(track)
+                ? animator.GetNextAnimatorStateInfo(track)
+                : animator.GetCurrentAnimatorStateInfo(track);
+            return state.IsTag(tag);
+        }
+
         // public static bool IsPlayingState(Animator animator, string stateName, int layerIndex = 0)
         // {
         //     // 現在のステートをチェック

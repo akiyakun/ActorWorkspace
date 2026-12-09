@@ -153,6 +153,9 @@ namespace ActorWorkspace.UnitySpine
         public abstract bool IsPlayingAnimation(int nameHash, int track = 0);
         public bool IsPlayingAnimation(string name, int track = 0) => IsPlayingAnimation(Utility.StringToHashId(name), track);
 
+        // MEMO: Tag の仕組みがあるのは SkeletonMecanim(Animator のステートの Tag)だけ。SkeletonAnimation には無いので false
+        public virtual bool IsPlayingAnimationTag(string tag, int track = 0) => false;
+
         public abstract IAWTrack? GetTrack(int trackIndex);
 
 
