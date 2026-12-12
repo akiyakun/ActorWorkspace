@@ -39,6 +39,18 @@ namespace ActorWorkspace.Tests
         }
 
         [Test]
+        public void カメラが無いときは表示する()
+        {
+            // MEMO: EditMode ではカメラ(CameraManager)が無い。カメラの中にいるかの判定を差し替えない、ふつうの振る舞いで確かめる
+            Assume.That(CameraManager.IsEmptyInstance, Is.True);
+            using var plainActor = new StubAWActor(2, 0);
+            var plain = plainActor.ActorBehaviourController.Add<AWViewCullingBehaviour>()!;
+            plainActor.IsInView = false;
+            Assert.IsTrue(plain.UpdateView());
+            Assert.IsTrue(plainActor.IsInView);
+        }
+
+        [Test]
         public void カメラの中なら表示_外なら非表示()
         {
             behaviour.InCameraView = true;

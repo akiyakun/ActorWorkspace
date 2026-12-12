@@ -21,6 +21,7 @@ namespace ActorWorkspace.ActorBehaviour
         public void KeepInView();
 
         // KeepInView で頼んだのを戻す
+        // MEMO: Restore(出し直し)で数が 0 に戻るので、頼んだあとに出し直されていたら呼ばないこと(呼ぶと、出し直したあとに別のところが頼んだ分を戻してしまう)
         public void ReleaseKeepInView();
 
         // 表示するかを決めて、アクターの表示(IAWActor.IsInView)を切り替える。表示するなら true
