@@ -31,5 +31,15 @@ EnemyTargetSelector や PlayerTargetSelector を実装するイメージ
 * 鳴らし方を変えたいときは、派生クラスで `OnAudio(int id)` を override する
 * BGM・SE の仕組みは afl の `docs~/Services/Audio/_Index_Audio.md` の「BGM・SE のマスタと再生」
 
+## AWViewCullingBehaviour
 
+カメラの外にいるアクターを非表示にします（`IAWActor.IsInView` を false にする。`AWActorBase` では `ActorDisplay` の GameObject を非アクティブにする）（2026-12-12 追加）。
 
+* 操作は `IAWViewCulling` から行う
+* 次のどれかなら表示し（非表示になっていても表示に戻す）、それ以外は非表示にする。カメラ（afl の `CameraManager.MainCamera`）が無いときは表示する
+  * カメラの範囲から `Margin` の中にいる
+  * `IsRenderOffScreen` が true（アクターの決まった性質。出したときに設定する。`Restore` では戻さない）
+  * `KeepInView()` で頼まれている（一時的な頼み。`ReleaseKeepInView()` と対で呼ぶ。数えているので、別々のところから頼んでも、みなが戻すまで表示を保つ。`Restore` で 0 に戻る）
+* 自動では更新しない（`UpdateFlags.Manual`。`ElementPriority` は -1000）。アクターの `DoUpdate` の最初で `UpdateView()` を呼び、false ならアクターの更新（振る舞いの更新を含む）をとばす使い方をする
+  * ふつうの振る舞いとして更新すると、非表示の間にアクターの更新をとばしたとき、これも呼ばれなくなって表示に戻れないため。アクターの仕組みとして持たせるかは、あとで決める
+* カメラの判定を変えたいときは、派生クラスで `IsInCameraView()` を override する
