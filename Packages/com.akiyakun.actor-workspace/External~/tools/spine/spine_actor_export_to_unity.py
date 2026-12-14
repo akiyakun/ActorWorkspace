@@ -13,8 +13,9 @@
   フォルダの名前の = から @ の前まではコメント(afl の AutoAddressing がアドレスから除く)。
   コメントを除いた名前が同じフォルダが出力先にあれば、入力のフォルダの名前に変えてから上書きする
   (例: Enemy_5020@bundle → Enemy_5020=ダイエイユー@bundle。Unity のアセットの GUID を変えないため)
-  Unity が開いているときは、書き出しの間 Unity の取り込み・保存を止める(afl の ExternalEditLock)。
-  Unity が止まったことを確かめられないときは、フォルダの名前を変えずにエラーにする
+  出力先が Unity プロジェクト(tools の 1 つ上)の中で、Unity が開いているときは、書き出しの間 Unity の取り込み・保存を止める
+  (afl の ExternalEditLock)。Unity が止まったことを確かめられないときは、フォルダの名前を変えずにエラーにする。
+  出力先が Unity プロジェクトの外(中身を比べるための一時フォルダなど)なら止めない
   Spine は一時フォルダに書き出し、JSON にタイムスタンプを入れてから出力先にコピーする(出力先のファイルは 1 回だけ書く)。
   出力先にある、今回書き出さなかったファイル(.meta や Unity で作ったもの)は消さない
 
@@ -334,15 +335,36 @@ def create_dialog() -> ExportDialog | None:
         return None
 
 
+def is_inside(path: Path, folder: Path) -> bool:
+    """path が folder か、その下にあるか。シンボリックリンクをたどってから比べる。
+
+    Windows では大文字小文字を区別しない。Mac では区別する(既定の出力先は TOOLS_DIR から作るので、同じ書き方になる)。
+    """
+    path, folder = path.resolve(), folder.resolve()
+    return path == folder or folder in path.parents
+
+
+def edit_lock(export_dir: Path) -> contextlib.AbstractContextManager:
+    """書き出しの間、Unity の取り込み・保存を止めるロック。出力先が Unity プロジェクトの外なら止めない。
+
+    Unity が書き出しの途中のファイルを取り込んだり、名前を変えたフォルダに保存しようとして落ちたりしないように止める。
+    外に書き出すとき(中身を比べるための一時フォルダなど)は Unity が取り込まないので、作業中の Unity を止めない。
+    """
+    unity_project_dir = TOOLS_DIR.parent
+    if not is_inside(export_dir, unity_project_dir):
+        print("出力先が Unity プロジェクトの外なので、Unity の取り込み・保存は止めません")
+        # MEMO: フォルダの名前を変えるのは出力先の中だけなので、Unity が開いていても変えてよい(can_rename が True になる)
+        return contextlib.nullcontext(SimpleNamespace(is_unity_running=False, is_acknowledged=False, lock_path=None))
+    return unity_external_edit_lock(unity_project_dir, "spine_actor_export_to_unity")
+
+
 def export_all(args: argparse.Namespace, export_dir: Path, export_setting: Path,
                progress: ProgressCallback | None = None) -> None:
     # 書き出しの設定が読めるかを、書き出し先に手を付ける前に確かめる
     read_json(export_setting)
     spine = find_spine_command(args.spine_path)
     infos = [create_fileinfo(Path(p).resolve()) for p in args.inputs]
-    # 書き出しの間、Unity の取り込み・保存を止める(Unity が書き出しの途中のファイルを取り込んだり、
-    # 名前を変えたフォルダに保存しようとして落ちたりしないように)
-    with unity_external_edit_lock(TOOLS_DIR.parent, "spine_actor_export_to_unity") as lock:
+    with edit_lock(export_dir) as lock:
         can_rename = not lock.is_unity_running or lock.is_acknowledged
         for i, info in enumerate(infos):
             print(f"--- {info.source_path}")
