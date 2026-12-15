@@ -72,6 +72,14 @@ AWの SpineAssetPostprocessor によってSpineファイルのインポート後
 SpineExtraDataはAWで使うカスタムデータの入れ物です。
 自動生成されるものなので手動で設定・変更しないでください。
 
+### アニメーションイベントの形
+
+SkeletonMecanim のコントローラー(`*_Controller.controller`)の AnimationEvent は、AW の形(`functionName` は `OnSpineEvent`、`data` に Spine のイベント名)にします。
+
+* Spine は SkeletonData を読み直すとき、前回の取り込みとハッシュ(EditorPrefs。マシン内のプロジェクト・worktree で共有)が違えば AnimationClip を作り直し、イベントを Spine 標準の形(`functionName` にイベント名、`data` に `SpineEvent`)で保存します。`.json` が変わったときのほか、atlas・画像だけを取り込み直したとき、新規のアクターでコントローラーを作るとき、SkeletonDataAsset のインスペクターのボタンでも起きます
+* `SpineAssetPostprocessor` は、`.json` の取り込みの処理(処理待ちリストで、コンパイル・ドメインリロードの後に進む)のほかに、Spine 標準の形のイベントが入った `.controller` が取り込まれたら、その場で AW の形に直します(ログ `Spine が作り直した AnimationEvent を AW の形にしました`。`.json` の取り込みでも Spine がクリップを作り直すので、ふつうに出ます)
+* 取り込みの処理待ちリストは、Play 中は進めず、Edit Mode に戻ってから進めます。Play の切り替えで処理が途中で止まったときも、Edit Mode に戻ってからやり直します(UniTask は Play の切り替えで、待っている処理を捨てるため)
+
 ### SkeletonAnimation
 
 ### SkeletonMecanim
