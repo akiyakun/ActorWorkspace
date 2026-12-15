@@ -6,6 +6,15 @@ ActorBehaviourフォルダーにはライブラリ側で用意されたActorBeha
 
 名前の衝突を避けるためにクラス名にプレフィックスとして`AW`を使用しています。
 
+## AWActorBehaviourController（振る舞いを足す）
+
+アクターの振る舞いは `ActorBehaviourController.Add<T>()` で足します。
+
+* 振る舞いの更新の中（ほかの振る舞いの `OnUpdate` など）では `Add<T>()` は使えない（`UpdateElementManager` がアサートを出す）。`AddBehaviourLater<T>(onAdded)` を使う（2026-12-15 追加）
+  * 更新の外ならすぐ足し、更新の中なら今の更新（`DoUpdate` / `DoLateUpdate` / `DoFixedUpdate`）が終わったところで足して `onAdded` を呼ぶ。もう付いていれば足さずに `onAdded` を呼ぶ
+  * 足すまでは `Get<T>()` は null（`IsAddPending<T>()` で分かる）。同じ型を何回頼んでも 1 つだけ足す
+  * 頼んだ追加は、使い回す（`Restore`）・破棄する（`Dispose`）ときに捨てる
+
 ## AWBulletBehaviour
 
 戦闘に関する基本的な振る舞いを提供します。
