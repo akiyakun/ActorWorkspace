@@ -41,6 +41,26 @@ namespace ActorWorkspace.ArcaneLedger.Tests
                 Assert.That(ExpectedValues.ContainsKey(name), Is.True, $"{name} が表にありません。値を明記して、この表にも足してください");
             }
         }
+
+        // MEMO: 値を明記するようにしたので、同じ値を 2 つのメンバーに書けてしまう(コンパイルは通る)。表にも同じ値を書くと上の 2 つでは見つからない
+        [Test]
+        public void 値が重ならず_コマンドは担当範囲に入っている()
+        {
+            var names = new Dictionary<int, string>();
+            foreach (var name in System.Enum.GetNames(typeof(AWEventCommandId)))
+            {
+                var value = (int)System.Enum.Parse(typeof(AWEventCommandId), name);
+                Assert.That(names.TryGetValue(value, out var other), Is.False, $"{name} と {other} が同じ値({value})です");
+                names.Add(value, name);
+
+                // 区分の印(_ で始まる)はコマンドではない
+                if (name.StartsWith("_")) continue;
+                Assert.That(value, Is.GreaterThan((int)AWEventCommandId._Begin).And.LessThan((int)AWEventCommandId._End), $"{name} がファクトリーの担当範囲(_Begin〜_End)の外です");
+            }
+
+            // AWEventCommandFactory(_Begin〜_End の手前まで)と CoreEventCommandFactory(CoreEventCommandId._Begin から)の担当範囲が重ならない
+            Assert.That((int)AWEventCommandId._End, Is.LessThanOrEqualTo((int)afl.EventDirector.CoreEventCommandId._Begin), "_End が CoreEventCommandId._Begin を越えています");
+        }
     }
 }
 #nullable restore
