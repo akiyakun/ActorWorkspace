@@ -10,6 +10,7 @@ namespace ActorWorkspace
     {
         Animator animator;
         List<AnimatorControllerParameter> triggerList = new();
+        AWTriggerRequest triggerRequest;
 
         public MecanimAnimationParameter(Animator animator)
         {
@@ -92,11 +93,69 @@ namespace ActorWorkspace
 
         public void AllResetTrigger()
         {
+            triggerRequest.End(out _);
+            ResetAllTriggers();
+        }
+
+        void ResetAllTriggers()
+        {
             foreach (var param in triggerList)
             {
                 animator.ResetTrigger(param.nameHash);
             }
         }
+
+        #region 1 回だけ出す動きのトリガー(AWTriggerRequest)
+        public bool HasTriggerRequest => triggerRequest.IsActive;
+        public int RequestedTriggerHash => triggerRequest.TriggerHash;
+
+        public void RequestTrigger(int nameHash)
+        {
+            CancelTriggerRequest();
+            animator.SetTrigger(nameHash);
+            triggerRequest.Begin(nameHash);
+        }
+
+        public void CancelTriggerRequest()
+        {
+            if (triggerRequest.End(out int nameHash) == false) return;
+            animator.ResetTrigger(nameHash);
+        }
+
+        public void UpdateTriggerRequest(float deltaTime)
+        {
+            if (triggerRequest.IsActive == false) return;
+            if (triggerRequest.Update(deltaTime, IsRequestedTriggerSet()) != AWTriggerRequest.Result.Keep)
+            {
+                CancelTriggerRequest();
+            }
+        }
+
+        // 覚えているトリガーが、まだ立っているか
+        // MEMO: Animator が動いていない間(非表示・止めているなど)は、読むと警告が出て false が返るので、読まずに立っているとみなす(使われたことにしない)。
+        //       時間は数えるので、そのまま 0.1 秒たてば要求を終える
+        bool IsRequestedTriggerSet()
+        {
+            return animator.isActiveAndEnabled == false || animator.GetBool(triggerRequest.TriggerHash);
+        }
+
+        public void ResetTriggersExceptRequest()
+        {
+            // Animator が使った要求は終える(使ったあとに立て直さない)
+            if (triggerRequest.IsActive && triggerRequest.IsUsed(IsRequestedTriggerSet()))
+            {
+                CancelTriggerRequest();
+            }
+
+            ResetAllTriggers();
+
+            // まだ使われていない要求のトリガーを立て直す
+            if (triggerRequest.IsActive)
+            {
+                animator.SetTrigger(triggerRequest.TriggerHash);
+            }
+        }
+        #endregion
     }
 }
 #nullable restore

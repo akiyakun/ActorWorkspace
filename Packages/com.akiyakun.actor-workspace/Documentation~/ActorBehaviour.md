@@ -52,3 +52,15 @@ EnemyTargetSelector や PlayerTargetSelector を実装するイメージ
 * 自動では更新しない（`UpdateFlags.Manual`。`ElementPriority` は -1000）。アクターの `DoUpdate` の最初で `UpdateView()` を呼び、false ならアクターの更新（振る舞いの更新を含む）をとばす使い方をする
   * ふつうの振る舞いとして更新すると、非表示の間にアクターの更新をとばしたとき、これも呼ばれなくなって表示に戻れないため。アクターの仕組みとして持たせるかは、あとで決める
 * カメラの判定を変えたいときは、派生クラスで `IsInCameraView()` を override する
+
+## AWDefaultActorMotionStateBehaviour とトリガーの要求（IAWAnimationParameter.RequestTrigger）
+
+1 回だけ出す動き（ジャンプ・攻撃など）のトリガーを、Animator が使うまで 1 つだけ覚えておけます（判断は `AWTriggerRequest`。EditMode テスト `AWTriggerRequestTests`）。
+
+* `AWDefaultActorMotionStateBehaviour.ResetAnimationParams`（ステートに入ったときなどにトリガーを全部消す）は、遷移中に立てたトリガーが false にならずに残り、あとで思わぬ遷移を起こすのを防ぐためのもの。ただ、Animator は遷移の途中でトリガーを見ないので、その間に別のステートに入ると、引いたトリガーが受け取られる前に消える。覚えておくのは、そのため
+* `RequestTrigger(nameHash)`: 前の要求を終えて（そのトリガーを消す）、トリガーを立てて覚える。後から要求したものが勝つ
+* `ResetTriggersExceptRequest()`: ① 覚えたトリガーが false なら（Animator が使った）要求を終える → ② 全部消す → ③ 要求が残っていれば立て直す。`ResetAnimationParams` はこれを呼ぶ。要求が無ければ全部消すだけ
+* `AllResetTrigger()`: 覚えている要求ごと全部消す（全部消したい所。AI のノード・デバッグ画面のモーション切り替えなど）
+* `UpdateTriggerRequest(deltaTime)`: Animator が使った・0.1 秒（`AWTriggerRequest.Timeout`）たったら要求を終えて、トリガーを消す。`SpineAnimationControllerBase.DoUpdate` が毎フレーム呼ぶ（アクターの Update の中なので、Animator の更新より前）。1 回の更新で数えるのは 1/30 秒まで（処理落ちしても、引いたすぐあとの 1 回で時間切れにしない）
+* `CancelTriggerRequest()`: 呼ぶ側の都合でやめる（ひるみ・着地など、どの条件でやめるかはゲーム側が決める）。`HasTriggerRequest`・`RequestedTriggerHash` で今の要求を読む
+* `AWAnimationParameter`（Animator を使わない実装）では、トリガーを使うもの（遷移）が無いので、消す・立て直す・時間切れだけが働く

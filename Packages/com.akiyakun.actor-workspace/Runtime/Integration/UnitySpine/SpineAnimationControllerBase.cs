@@ -90,6 +90,10 @@ namespace ActorWorkspace.UnitySpine
         // FIXME:
         public virtual void DoUpdate(float deltaTime)
         {
+            // 覚えているトリガーが使われた・時間切れなら、要求を終える(IAWAnimationParameter.RequestTrigger)
+            // MEMO: アクターの Update の中(振る舞いの更新のあと)なので、Animator の更新より前に来る
+            AnimationParameter.UpdateTriggerRequest(deltaTime);
+
             // SpineのUpdateは自動でやってくれるので特に何もしない
             // skeletonAnimationInterface.Update(deltaTime);
 
