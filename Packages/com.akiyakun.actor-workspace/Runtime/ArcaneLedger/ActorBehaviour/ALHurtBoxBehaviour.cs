@@ -91,7 +91,10 @@ namespace ActorWorkspace.ArcaneLedger.ActorBehaviour
                 {
                     var follower = followers[i];
 
-                    var extraInfo = follower.GameObject.GetComponent<ALCollisionExtraData>() ?? follower.GameObject.AddComponent<ALCollisionExtraData>();
+                    if (follower.GameObject.TryGetComponent<ALCollisionExtraData>(out var extraInfo) == false)
+                    {
+                        extraInfo = follower.GameObject.AddComponent<ALCollisionExtraData>();
+                    }
                     extraInfo.Actor = Actor;
                     extraInfo.ALProcessor = ledger.Processor;
                     extraInfo.BoxKind = ALCollisionBoxKind.HurtBox;

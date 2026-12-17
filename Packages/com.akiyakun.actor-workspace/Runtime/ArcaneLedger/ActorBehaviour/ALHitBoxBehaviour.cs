@@ -54,7 +54,10 @@ namespace ActorWorkspace.ArcaneLedger.ActorBehaviour
                 {
                     var follower = followers[i];
 
-                    var extraInfo = follower.GameObject.GetComponent<ALCollisionExtraData>() ?? follower.GameObject.AddComponent<ALCollisionExtraData>();
+                    if (follower.GameObject.TryGetComponent<ALCollisionExtraData>(out var extraInfo) == false)
+                    {
+                        extraInfo = follower.GameObject.AddComponent<ALCollisionExtraData>();
+                    }
                     extraInfo.Actor = Actor;
                     extraInfo.BoxKind = ALCollisionBoxKind.HitBox;
                     if (Actor.ActorBehaviourController.Get<ArcaneLedgerBehaviour>() is ArcaneLedgerBehaviour behaviour)

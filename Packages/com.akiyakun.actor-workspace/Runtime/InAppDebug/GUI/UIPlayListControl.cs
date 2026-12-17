@@ -52,7 +52,7 @@ namespace ActorWorkspace.InAppDebug
         {
             var entity = listView.AddEntity();
             entity.UserData = animation;
-            if (entity.gameObject.GetComponent<TMP_Text>("DefaultButton/Text") is var component)
+            if (entity.gameObject.GetComponent<TMP_Text>("DefaultButton/Text") is TMP_Text component)
             {
                 component.text = animation.Name;
             }
