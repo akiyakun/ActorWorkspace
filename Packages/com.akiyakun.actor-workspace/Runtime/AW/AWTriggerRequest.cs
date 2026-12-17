@@ -15,9 +15,9 @@ namespace ActorWorkspace
         // 要求を覚えておく時間(秒)。過ぎたら、使われていなくても終える
         public const float Timeout = 0.1f;
         // 1 回の更新で数える時間の上限(秒)
-        // MEMO: 引いたすぐあとの更新は、Animator がまだトリガーを見ていないことがある(FixedUpdate で引いて、Animator より先に Update が来る)。
-        //       そこで処理落ちして長い時間が 1 回で来ても、Animator が見る前に時間切れにしない(Timeout までに 3 回は更新がある)
-        public const float MaxDeltaTime = 1.0f / 30.0f;
+        // MEMO: 更新(UpdateTriggerRequest)は Animator の更新より前に来るので、引いたすぐあとの 1 回目は、Animator がまだトリガーを見ていない。
+        //       処理落ちして長い時間が来ても、時間切れになるまでに Animator が 3 回は見るようにする(4 回目の更新までは時間切れにしない)
+        public const float MaxDeltaTime = Timeout / 4.0f;
 
         public enum Result
         {

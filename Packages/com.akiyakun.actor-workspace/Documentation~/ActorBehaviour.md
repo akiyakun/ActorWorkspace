@@ -61,6 +61,6 @@ EnemyTargetSelector や PlayerTargetSelector を実装するイメージ
 * `RequestTrigger(nameHash)`: 前の要求を終えて（そのトリガーを消す）、トリガーを立てて覚える。後から要求したものが勝つ
 * `ResetTriggersExceptRequest()`: ① 覚えたトリガーが false なら（Animator が使った）要求を終える → ② 全部消す → ③ 要求が残っていれば立て直す。`ResetAnimationParams` はこれを呼ぶ。要求が無ければ全部消すだけ
 * `AllResetTrigger()`: 覚えている要求ごと全部消す（全部消したい所。AI のノード・デバッグ画面のモーション切り替えなど）
-* `UpdateTriggerRequest(deltaTime)`: Animator が使った・0.1 秒（`AWTriggerRequest.Timeout`）たったら要求を終えて、トリガーを消す。`SpineAnimationControllerBase.DoUpdate` が毎フレーム呼ぶ（アクターの Update の中なので、Animator の更新より前）。1 回の更新で数えるのは 1/30 秒まで（処理落ちしても、引いたすぐあとの 1 回で時間切れにしない）
+* `UpdateTriggerRequest(deltaTime)`: Animator が使った・0.1 秒（`AWTriggerRequest.Timeout`）たったら要求を終えて、トリガーを消す。`SpineAnimationControllerBase.DoUpdate`・`StubAWAnimationController.DoUpdate` が毎フレーム呼ぶ（アクターの Update の中なので、Animator の更新より前）。1 回の更新で数えるのは Timeout の 1/4 まで（処理落ちしても、時間切れまでに Animator が 3 回は見る）。アクターの `DoUpdate` をとばしている間（カメラの外など）は時間切れにならず、`ResetTriggersExceptRequest` が立て直し続けるので、要求を使うアクターは更新をとばさないか、とばす前に `CancelTriggerRequest` する
 * `CancelTriggerRequest()`: 呼ぶ側の都合でやめる（ひるみ・着地など、どの条件でやめるかはゲーム側が決める）。`HasTriggerRequest`・`RequestedTriggerHash` で今の要求を読む
 * `AWAnimationParameter`（Animator を使わない実装）では、トリガーを使うもの（遷移）が無いので、消す・立て直す・時間切れだけが働く

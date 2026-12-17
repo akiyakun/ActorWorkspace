@@ -47,12 +47,12 @@ namespace ActorWorkspace.Tests
             var request = new AWTriggerRequest();
             request.Begin(TriggerA);
 
-            // 0.09 秒までは覚えたまま、0.12 秒で時間切れ
-            for (int i = 0; i < 3; i++)
+            // 0.096 秒までは覚えたまま、0.12 秒で時間切れ(1 回分は MaxDeltaTime より短くする)
+            for (int i = 0; i < 4; i++)
             {
-                Assert.AreEqual(AWTriggerRequest.Result.Keep, request.Update(0.03f, isTriggerSet: true));
+                Assert.AreEqual(AWTriggerRequest.Result.Keep, request.Update(0.024f, isTriggerSet: true));
             }
-            Assert.AreEqual(AWTriggerRequest.Result.TimedOut, request.Update(0.03f, isTriggerSet: true));
+            Assert.AreEqual(AWTriggerRequest.Result.TimedOut, request.Update(0.024f, isTriggerSet: true));
         }
 
         [Test]
@@ -65,15 +65,16 @@ namespace ActorWorkspace.Tests
             Assert.AreEqual(AWTriggerRequest.Result.Keep, request.Update(0.5f, isTriggerSet: true));
             Assert.AreEqual(AWTriggerRequest.MaxDeltaTime, request.ElapsedTime);
             Assert.AreEqual(AWTriggerRequest.Result.Keep, request.Update(0.5f, isTriggerSet: true));
-            // 3 回目か 4 回目で時間切れ(3 回分がちょうど Timeout なので、浮動小数の誤差でどちらかになる)
-            var third = request.Update(0.5f, isTriggerSet: true);
-            if (third == AWTriggerRequest.Result.Keep)
+            Assert.AreEqual(AWTriggerRequest.Result.Keep, request.Update(0.5f, isTriggerSet: true));
+            // 4 回目か 5 回目で時間切れ(4 回分がちょうど Timeout なので、浮動小数の誤差でどちらかになる)。Animator は少なくとも 3 回見る
+            var fourth = request.Update(0.5f, isTriggerSet: true);
+            if (fourth == AWTriggerRequest.Result.Keep)
             {
                 Assert.AreEqual(AWTriggerRequest.Result.TimedOut, request.Update(0.5f, isTriggerSet: true));
             }
             else
             {
-                Assert.AreEqual(AWTriggerRequest.Result.TimedOut, third);
+                Assert.AreEqual(AWTriggerRequest.Result.TimedOut, fourth);
             }
         }
 
@@ -198,16 +199,32 @@ namespace ActorWorkspace.Tests
         }
 
         [Test]
+        public void 処理落ちしても時間切れになるまでに3回は立て直す()
+        {
+            var parameter = new AWAnimationParameter();
+            parameter.RequestTrigger(TriggerA);
+
+            // 1 回で 0.5 秒来ても、3 回目の更新までは覚えたまま
+            for (int i = 0; i < 3; i++)
+            {
+                parameter.UpdateTriggerRequest(0.5f);
+                Assert.IsTrue(parameter.HasTriggerRequest);
+                parameter.ResetTriggersExceptRequest();
+                Assert.AreEqual(1, parameter.GetInt(TriggerA));
+            }
+        }
+
+        [Test]
         public void 時間切れになったらトリガーを消す()
         {
             var parameter = new AWAnimationParameter();
             parameter.RequestTrigger(TriggerA);
 
-            for (int i = 0; i < 3; i++) parameter.UpdateTriggerRequest(0.03f);
+            for (int i = 0; i < 4; i++) parameter.UpdateTriggerRequest(0.024f);
             Assert.AreEqual(1, parameter.GetInt(TriggerA));
             Assert.IsTrue(parameter.HasTriggerRequest);
 
-            parameter.UpdateTriggerRequest(0.03f);
+            parameter.UpdateTriggerRequest(0.024f);
             Assert.AreEqual(0, parameter.GetInt(TriggerA));
             Assert.IsFalse(parameter.HasTriggerRequest);
         }

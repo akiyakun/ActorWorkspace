@@ -57,6 +57,9 @@ namespace ActorWorkspace.Tests
 
         public void DoUpdate(float deltaTime)
         {
+            // 覚えているトリガーの時間切れ(IAWAnimationParameter.RequestTrigger)
+            AnimationParameter.UpdateTriggerRequest(deltaTime);
+
             // foreach (var track in trackList)
             for (int i = 0; i < IAWTrack.MaxTrack; i++)
             {
