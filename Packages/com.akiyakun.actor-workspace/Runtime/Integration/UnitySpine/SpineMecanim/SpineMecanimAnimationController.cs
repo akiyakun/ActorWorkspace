@@ -340,6 +340,8 @@ namespace ActorWorkspace.UnitySpine
 
             // MEMO: 作り直した Animator は最初のステートから始まる。前に覚えたステートと同じでも、入ったときの処理をする
             currentStateNameHash = 0;
+            // MEMO: ルートモーションも初期値に戻す(最初のステートに印が無いと、非表示にする前の状態のまま残るため)。印があれば入ったときに合わせる
+            ApplyRootMotion(rootMotionInfo.DefaultApplyRootMotion);
         }
 
         public override void Stop()
@@ -368,6 +370,8 @@ namespace ActorWorkspace.UnitySpine
             if (animationImpl == null) return null;
 
             if (IsPlaying == false) animator.enabled = true;
+            // MEMO: DoUpdate の外で表示に戻してすぐ流すとき(イベントコマンドなど)も、Animator の更新より前に購読し直す
+            RebindAnimatorStateEvent();
 
             if (option.Immediate == true)
             {
@@ -391,6 +395,8 @@ namespace ActorWorkspace.UnitySpine
             if (animationImpl == null) return null;
 
             if (IsPlaying == false) animator.enabled = true;
+            // MEMO: SetAnimation(int nameHash, ...) と同じ
+            RebindAnimatorStateEvent();
 
             if (option.Immediate == true)
             {
@@ -702,7 +708,8 @@ namespace ActorWorkspace.UnitySpine
             //       遷移の途中で入ったときは有効にするだけなので(OnHandleEntered)、無効にするのはここ
             // MEMO: 抜ける側と覚えているステートが同じとき(同じステートへの遷移、入る側の OnStateEnter より先に呼ばれたとき)は変えない。
             //       入る側の印は OnHandleEntered で合わせる
-            if (currentStateNameHash != info.StateNameHash)
+            // MEMO: 購読し直した直後(currentStateNameHash が 0)は、入った側が分からないので変えない
+            if (currentStateNameHash != 0 && currentStateNameHash != info.StateNameHash)
             {
                 var enteredAnimation = GetAnimationImpl(currentStateNameHash);
                 if (enteredAnimation != null) ApplyRootMotionByStateOption(enteredAnimation);
