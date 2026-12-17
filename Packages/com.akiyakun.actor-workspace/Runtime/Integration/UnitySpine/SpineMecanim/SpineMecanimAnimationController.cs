@@ -68,9 +68,15 @@ namespace ActorWorkspace.UnitySpine
         SkeletonMecanimRootMotion skeletonMecanimRootMotion;
         RigidbodyAdapter rigidbody;
         AnimatorStateEvent animatorStateEvent;
+        // 前に購読し直したかを見たときの animator.GetBehaviour<AnimatorStateEvent>()(RebindAnimatorStateEvent)
+        AnimatorStateEvent? animatorStateEventProbe;
         IAWAnimationEventDecoder<UnityEngine.AnimationEvent> animationEventDecoder;
 
         int currentStateNameHash = 0;
+
+        // ルートモーションを有効に戻すときの SkeletonMecanimRootMotion.mecanimLayerFlags(初期化のときの値)
+        // MEMO: 無効の間は 0 にして、移動量をためないようにする(ApplyRootMotion)
+        readonly int defaultMecanimLayerFlags;
 
         // #if UNITY_EDITOR
         //         Dictionary<string, UnityEditor.Animations.AnimatorState> states = new();
@@ -126,6 +132,7 @@ namespace ActorWorkspace.UnitySpine
 
             skeletonMecanimRootMotion = skeletonMecanim.GetComponent<SkeletonMecanimRootMotion>();
             if (skeletonMecanimRootMotion == null) throw new System.Exception("skeletonMecanimRootMotion component not found");
+            defaultMecanimLayerFlags = skeletonMecanimRootMotion.mecanimLayerFlags;
 
             // Rigidbodyの取得
             if (skeletonMecanimRootMotion.rigidBody != null)
@@ -290,6 +297,13 @@ namespace ActorWorkspace.UnitySpine
         //     }
         // }
 
+        public override void DoUpdate(float deltaTime)
+        {
+            base.DoUpdate(deltaTime);
+
+            RebindAnimatorStateEvent();
+        }
+
         public override void Dispose()
         {
             // playableGraph.Destroy();
@@ -297,6 +311,35 @@ namespace ActorWorkspace.UnitySpine
 
         public override void Restore()
         {
+            RebindAnimatorStateEvent();
+        }
+
+        // Animator が作り直した AnimatorStateEvent を購読し直す
+        // MEMO: StateMachineBehaviour は、Animator の GameObject を非アクティブからアクティブに戻すと(プールから出す、カメラの外から戻すなど)作り直される。
+        //       作り直す前のものを購読したままだと、ステートに入った・抜けた(OnHandleEntered・OnHandleComplete)が届かない
+        // MEMO: 毎フレーム呼ぶので、GetBehaviour(作らない)で変わったかだけを見て、変わったときだけ探し直す
+        void RebindAnimatorStateEvent()
+        {
+            if (animator.isActiveAndEnabled == false) return;
+
+            var probe = animator.GetBehaviour<AnimatorStateEvent>();
+            if (probe == null || ReferenceEquals(probe, animatorStateEventProbe)) return;
+            animatorStateEventProbe = probe;
+
+            // FIXME: layer=0 しか対応してない
+            var current = AnimatorStateEvent.Get(animator, 0);
+            if (current == null || ReferenceEquals(current, animatorStateEvent)) return;
+
+            animatorStateEvent.OnStateEntered -= OnHandleEntered;
+            animatorStateEvent.OnStateExited -= OnHandleComplete;
+
+            animatorStateEvent = current;
+            animatorStateEvent.GenerateHashMap();
+            animatorStateEvent.OnStateEntered += OnHandleEntered;
+            animatorStateEvent.OnStateExited += OnHandleComplete;
+
+            // MEMO: 作り直した Animator は最初のステートから始まる。前に覚えたステートと同じでも、入ったときの処理をする
+            currentStateNameHash = 0;
         }
 
         public override void Stop()
@@ -604,14 +647,7 @@ namespace ActorWorkspace.UnitySpine
                 // 遷移中でないとき
                 if (animator.IsInTransition(0) == false)
                 {
-                    if (RootMotionStatus == true && animation.stateOptionInfo.HasOptionFlag(AnimatorStateOptionFlag.NoRootMotion))
-                    {
-                        ApplyRootMotion(false);
-                    }
-                    else if (RootMotionStatus == false && animation.stateOptionInfo.HasOptionFlag(AnimatorStateOptionFlag.RootMotion))
-                    {
-                        ApplyRootMotion(true);
-                    }
+                    ApplyRootMotionByStateOption(animation);
                 }
                 // 遷移中のとき
                 else if (RootMotionStatus == false && animation.stateOptionInfo.HasOptionFlag(AnimatorStateOptionFlag.RootMotion))
@@ -660,46 +696,17 @@ namespace ActorWorkspace.UnitySpine
             var animation = GetAnimationImpl(info.StateNameHash);
             if (animation == null) return;
 
-            // 遷移中のとき
-            // クロスフェード中のみ？
-            // if (animator.IsInTransition(0))
-            AnimatorStateInfo nextInfo = animator.GetNextAnimatorStateInfo(0);
-            // Debug.Log($"next name={nextInfo.shortNameHash}");
-
-            AnimatorStateInfo currentInfo = animator.GetCurrentAnimatorStateInfo(0);
-            // Debug.Log($"current name={currentInfo.shortNameHash}");
-
-            // MEMO: Nextがあるときの判定はこれでいいのだろうか・・・
-            // if (nextInfo.shortNameHash != 0)
-            if (currentInfo.shortNameHash != 0)
+            // ルートモーションを、入った側のステート(OnHandleEntered で覚えた currentStateNameHash)の印に合わせる
+            // MEMO: 遷移の終わりに抜ける側の OnStateExit が呼ばれる。このとき animator.GetCurrentAnimatorStateInfo() は抜ける側のステートを返すので、
+            //       それを見ると、入った側と違う印で切り替えてしまう(jump → sliding で無効になる、a_dash → fall で有効が残る)。
+            //       遷移の途中で入ったときは有効にするだけなので(OnHandleEntered)、無効にするのはここ
+            // MEMO: 抜ける側と覚えているステートが同じとき(同じステートへの遷移、入る側の OnStateEnter より先に呼ばれたとき)は変えない。
+            //       入る側の印は OnHandleEntered で合わせる
+            if (currentStateNameHash != info.StateNameHash)
             {
-                nextInfo = currentInfo;
-                var nextAnimation = GetAnimationImpl(nextInfo.shortNameHash)!;
-
-                // Debug.Log($"遷移中 next name={nextAnimation.Name}");
-
-                // Tag:RootMotion
-                // if (nextAnimation!.stateOptionInfo.HasOptionFlag(AnimatorStateOptionFlag.NoRootMotion))
-                // {
-                //     EnableRootMotion = false;
-                //     // Debug.Log($"RootMotion: Disable name={animation.Name}");
-                // }
-                // if (EnableRootMotion == true)
-                {
-                    if (RootMotionStatus == true
-                        && nextAnimation.stateOptionInfo.HasOptionFlag(AnimatorStateOptionFlag.NoRootMotion))
-                    {
-                        ApplyRootMotion(false, force: true);
-                        // Debug.Log($"RootMotion: Enable name={animation.Name}");
-                    }
-                }
+                var enteredAnimation = GetAnimationImpl(currentStateNameHash);
+                if (enteredAnimation != null) ApplyRootMotionByStateOption(enteredAnimation);
             }
-            else
-            {
-                // Debug.Log("遷移してない");
-                AnimationSetting(animation);
-            }
-
 
             InvokeAnimationComplete(animation);
         }
@@ -750,18 +757,16 @@ namespace ActorWorkspace.UnitySpine
             InvokeAnimationEvent(animation, animationEventDecoder.Decode(rawData));
         }
 
-        void AnimationSetting(SpineMecanimAnimation animation)
+        // ステートの印に合わせてルートモーションを切り替える(NoRootMotion なら無効、RootMotion なら有効、印が無ければ変えない)
+        void ApplyRootMotionByStateOption(SpineMecanimAnimation animation)
         {
             if (animation.stateOptionInfo.HasOptionFlag(AnimatorStateOptionFlag.NoRootMotion))
             {
                 ApplyRootMotion(false);
-                // Debug.Log($"RootMotion: Disable name={animation.Name}, delta.x={animator.deltaPosition}");
             }
-            else
+            else if (animation.stateOptionInfo.HasOptionFlag(AnimatorStateOptionFlag.RootMotion))
             {
-                // FIXME: とりま今は基本RootMotion有効で動かしている
                 ApplyRootMotion(true);
-                // Debug.Log($"RootMotion: Enable name={animation.Name}");
             }
         }
 
@@ -775,14 +780,22 @@ namespace ActorWorkspace.UnitySpine
         {
             // Tag:RootMotion
 
-            // RootMotionが無効なときは何もしない
-            if (force == false && UseRootMotion == false) return;
+            if (force == false)
+            {
+                // RootMotionが無効なときは何もしない
+                if (UseRootMotion == false) return;
+
+                // 変わらないときは何もしない
+                // MEMO: 切り替えを知らせると(InvokeRootMotionChanged)、受け取る側が重力・接地を決め直す
+                if (RootMotionStatus == enable) return;
+            }
 
             // Debug.Log($"ApplyRootMotion: Enable={enable}, force={force}");
 
             if (enable == true)
             {
                 animator.applyRootMotion = true;
+                skeletonMecanimRootMotion.mecanimLayerFlags = defaultMecanimLayerFlags;
                 skeletonMecanimRootMotion.enabled = true;
                 RootMotionStatus = true;
             }
@@ -790,6 +803,9 @@ namespace ActorWorkspace.UnitySpine
             {
                 animator.applyRootMotion = false;
                 skeletonMecanimRootMotion.enabled = false;
+                // MEMO: SkeletonMecanimRootMotion は、無効の間もアニメーションを当てるたびに移動量をため(OnClipApplied)、
+                //       有効に戻った最初の更新で一度に動かす(1 ステップで大きく進む)。どのレイヤーも見ないようにして、ためないようにする
+                skeletonMecanimRootMotion.mecanimLayerFlags = 0;
                 RootMotionStatus = false;
 
                 // var before = skeletonMecanimRootMotion.rigidBody2D.transform.position;
