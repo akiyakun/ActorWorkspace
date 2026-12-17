@@ -69,9 +69,11 @@ namespace Project.ActorBehaviour
         }
 
         // アニメーションパラメーターのリセット
+        // MEMO: トリガーは全部消すが、RequestTrigger で覚えている、まだ使われていないトリガーだけは立て直す(AWTriggerRequest)。
+        //       要求が無ければ全部消す(AllResetTrigger と同じ)
         protected virtual void ResetAnimationParams()
         {
-            Actor.AnimationController.AnimationParameter.AllResetTrigger();
+            Actor.AnimationController.AnimationParameter.ResetTriggersExceptRequest();
 
             {
                 var dirtyFlag = resetDirtyFlag;

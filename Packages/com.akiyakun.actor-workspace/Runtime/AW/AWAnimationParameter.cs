@@ -10,6 +10,7 @@ namespace ActorWorkspace
     {
         Dictionary<int, Variable> table = new();
         List<Variable> triggerList = new();
+        AWTriggerRequest triggerRequest;
 
         public void ResetAll()
         {
@@ -109,11 +110,65 @@ namespace ActorWorkspace
 
         public void AllResetTrigger()
         {
+            triggerRequest.End(out _);
+            ResetAllTriggers();
+        }
+
+        void ResetAllTriggers()
+        {
             foreach (var v in triggerList)
             {
                 v.SetInt(0);
             }
         }
+
+        // トリガーが立っているか(トリガーは Int の 0・1 で持つ)
+        bool IsTriggerSet(int nameHash) => table.Get(nameHash) is Variable v && v.GetInt() != 0;
+
+        #region 1 回だけ出す動きのトリガー(AWTriggerRequest)
+        // MEMO: Animator を使わないので、トリガーを使うもの(遷移)は無い。消す・立て直す・時間切れだけが働く
+        public bool HasTriggerRequest => triggerRequest.IsActive;
+        public int RequestedTriggerHash => triggerRequest.TriggerHash;
+
+        public void RequestTrigger(int nameHash)
+        {
+            CancelTriggerRequest();
+            SetTrigger(nameHash);
+            triggerRequest.Begin(nameHash);
+        }
+
+        public void CancelTriggerRequest()
+        {
+            if (triggerRequest.End(out int nameHash) == false) return;
+            ResetTrigger(nameHash);
+        }
+
+        public void UpdateTriggerRequest(float deltaTime)
+        {
+            if (triggerRequest.IsActive == false) return;
+            if (triggerRequest.Update(deltaTime, IsTriggerSet(triggerRequest.TriggerHash)) != AWTriggerRequest.Result.Keep)
+            {
+                CancelTriggerRequest();
+            }
+        }
+
+        public void ResetTriggersExceptRequest()
+        {
+            // 使われた(ほかの所で消された)要求は終える(立て直さない)
+            if (triggerRequest.IsActive && triggerRequest.IsUsed(IsTriggerSet(triggerRequest.TriggerHash)))
+            {
+                CancelTriggerRequest();
+            }
+
+            ResetAllTriggers();
+
+            // まだ使われていない要求のトリガーを立て直す
+            if (triggerRequest.IsActive)
+            {
+                SetTrigger(triggerRequest.TriggerHash);
+            }
+        }
+        #endregion
     }
 }
 #nullable restore
