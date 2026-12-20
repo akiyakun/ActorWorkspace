@@ -89,6 +89,14 @@ namespace ActorWorkspace.UnitySpine
                 return;
             }
 
+            // 再生速度(Animator.speed。TimeScale)を変えても、モーション全体で進む距離がほぼ変わらないようにする
+            // MEMO: SkeletonMecanim は、前のフレームからの移動量を Time.deltaTime とステートの速さだけで出していて、Animator.speed を見ていない。
+            //       そのままだと、2 倍で流すと進む距離が半分になり、0 倍で止めても進み続ける
+            // MEMO: 測った移動量に速さを掛ける近似。1 から離れるほど、フレームレートが低いほど、短い踏み込みなどで距離がずれる
+            float animatorSpeed = animator.speed;
+            translation *= animatorSpeed;
+            rotation *= animatorSpeed;
+
             // FIXME:
             var actor = rigidbody.gameObject.GetComponent<IAWActor>();
 
