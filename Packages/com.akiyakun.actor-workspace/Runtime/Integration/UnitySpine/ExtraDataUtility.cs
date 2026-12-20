@@ -191,7 +191,6 @@ namespace ActorWorkspace.UnitySpine
             follower.followXYPosition = true;
             follower.followLocalScale = false;
             follower.followParentWorldScale = true;
-            follower.keepPositiveWorldScale = true;
             follower.hideSlot = true;
             newObject.transform.localScale = Vector3.one;
 

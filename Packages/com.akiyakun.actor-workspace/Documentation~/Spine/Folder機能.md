@@ -59,7 +59,14 @@ Box1[Bone]
     Image
 ```
 
+### 左右反転したときのスケール
 
+`ActorDisplay` で左右を反転すると、子のスケールもマイナスになります。`BoneSlotFollower` で作る判定の箱は、2D・3D のどちらも、反転してもワールドのスケール（`lossyScale`）をプラスに保ちます。3D の `BoxCollider` はマイナスのスケールに対応しておらず、物理の更新で警告が出るためです。2D の `BoxCollider2D` では警告は出ませんが、扱いをそろえています。
+
+* 打ち消しは [ActorDisplay](../ActorDisplay.md) の `AWKeepPositiveScale` だけが行います。`BoneSlotFollower` を付けると自動で付くので、ゲーム側で付ける必要はありません
+  * 反転したとき：`AWActorDisplay` がその場で直します（次の Spine の更新を待つと、同じフレームの物理の更新に間に合わないことがあるため）
+  * Spine の更新のとき：`BoneSlotFollower` が、ボーンのスケールを `AWKeepPositiveScale.SetLocalScale()` で書き込みます
+* ほかの Follower（Spine 標準の `BoneFollower`・`PointFollower`・`BoundingBoxFollower`）には付けません。エフェクトなどの向きや、左右対称でない多角形の判定は、反転に合わせて裏返るのが正しいためです
 
 ## BoundingBox2DFollower
 
@@ -70,8 +77,7 @@ Box1[Bone]
 2D版と区別するためにBoneSlotFollowerを継承しただけのクラス。
 
 * `BoxCollider` の大きさは、ボーンと同じ名前のスロットに付いている四角い画像（`RegionAttachment`。判定の箱の目印の画像）の大きさと位置に合わせます。これにボーンのスケールが掛かります。画像が無いときは今までどおり 32 ピクセル(SkeletonData のスケール 0.01 で 0.32)の箱です
-* `ActorDisplay` で左右を反転すると、作った `BoxCollider` の `lossyScale` がマイナスになり、物理の更新で警告が出ます（[ActorDisplay](../ActorDisplay.md) の `AWKeepPositiveScale`）。そのため、3D版の `BoneSlotFollower` は `keepPositiveWorldScale` で、親が反転していてもワールドのスケールをプラスに保ちます。2D版（`BoxCollider2D`）では警告は出ません
-* **注意：箱の画像はボーンの真ん中に置き、回さないでください。** 位置や向きはボーンのほうで動かします。ワールドのスケールをプラスに保つので、画像をボーンから左右にずらしたり回したりすると、左右反転したときに判定の位置が左右逆になりません（上下のずれは問題ありません）
+* **注意：箱の画像はボーンの真ん中に置き、回さないでください。** 位置や向きはボーンのほうで動かします。左右反転してもワールドのスケールをプラスに保つので（上の「左右反転したときのスケール」）、画像をボーンから左右にずらしたり回したりすると、左右反転したときに判定の位置が左右逆になりません（上下のずれは問題ありません）
   * 取り込みのとき、`SpineAssetPostprocessor.ValidateFolderBoxes` が、3D版のフォルダの箱の画像（どのスキンのものも）がボーンの真ん中にあるか確かめ、ずれていればエラーログを出します（0.5 ピクセルまでは許す。ゲームでは使えるので、取り込みエラーにはしない）。一括書き出し（`SpineBulkExporter`）では、そのアクターで止まります
 
 ## フォローオブジェクトの下でエフェクトを出すとき（SpineFollowerUtility）

@@ -875,7 +875,7 @@ namespace ActorWorkspace.Editor.UnitySpine
         const float FolderBoxOffsetTolerance = 0.005f;
 
         // 3D の判定の箱(BoundingBox3DFollower)の目印の画像が、ボーンの真ん中にあるか確かめる。ずれていればエラーログを出す
-        // MEMO: 3D の判定の箱は、左右反転してもワールドのスケールを正に保つ(BoneSlotFollower.keepPositiveWorldScale)。
+        // MEMO: 3D の判定の箱は、左右反転してもワールドのスケールを正に保つ(AWKeepPositiveScale)。
         //       画像をボーンから左右にずらしたり回したりすると、反転したときに判定がずれる(左右逆にならない)。上下のずれは問題ない
         // MEMO: ゲームでは使えるので、IsImportError にはしない
         // See also: Documentation~/Spine/Folder機能.md の BoundingBox3DFollower
