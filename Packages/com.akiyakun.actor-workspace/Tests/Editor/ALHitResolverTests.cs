@@ -134,6 +134,35 @@ namespace ActorWorkspace.ArcaneLedger.Tests
         }
 
         [Test]
+        public void EMCollisionExtraDataは写した汎用パラメータを持ちRestoreで捨てる()
+        {
+            var gameObject = new UnityEngine.GameObject("EMCollisionExtraData");
+            try
+            {
+                var extraData = gameObject.AddComponent<EMCollisionExtraData>();
+                var source = new ALGeneralParam();
+                source[0].Factor = 1.5f;
+                source.EventSetMask = 1u << 3;
+
+                extraData.SetAttackerParams(source);
+                // 写したあとに撃ったアクターのモーションが変わっても、写しは変わらない
+                source.Restore();
+
+                Assert.IsNotNull(extraData.AttackerParams);
+                Assert.AreEqual(1.5f, extraData.AttackerParams![0].Factor);
+                Assert.IsTrue(extraData.AttackerParams.IsSetByEvent(3));
+
+                // プールに返したら(Restore)持たない。前に撃ったアクターの値を、次の再生に残さない
+                extraData.Restore();
+                Assert.IsNull(extraData.AttackerParams);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(gameObject);
+            }
+        }
+
+        [Test]
         public void 当たった瞬間の汎用パラメータを写す()
         {
             var attackerProcessor = new FakeProcessor();

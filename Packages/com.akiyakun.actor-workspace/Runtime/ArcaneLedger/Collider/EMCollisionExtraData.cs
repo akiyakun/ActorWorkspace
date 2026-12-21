@@ -68,6 +68,14 @@ namespace ActorWorkspace.ArcaneLedger
         public ALGeneralParam? AttackerParams => hasAttackerParams ? attackerParams : null;
         readonly ALGeneralParam attackerParams = new();
         bool hasAttackerParams;
+
+        // 撃ったアクターの汎用パラメータを写す(null なら持たない)。OnPrepareToPlay・OnRestore が呼ぶ
+        // MEMO: 弾に効かせるアニメーションのイベント(SetGenFactorA など)は、弾のエフェクトのイベントより前に置く(IALAttackerParamsHolder)
+        public void SetAttackerParams(ALGeneralParam? source)
+        {
+            hasAttackerParams = source != null;
+            if (source != null) attackerParams.CopyFrom(source);
+        }
         #endregion
 
 
@@ -82,7 +90,7 @@ namespace ActorWorkspace.ArcaneLedger
             ALProcessor = null;
             SerialNumber = 0;
             Faction = 0;
-            hasAttackerParams = false;
+            SetAttackerParams(null);
             // IntValue = 0;
             // FloatValue = 0.0f;
             // StringValue = string.Empty;
@@ -92,6 +100,7 @@ namespace ActorWorkspace.ArcaneLedger
         public override void OnPrepareToPlay()
         {
             Actor = Effect.Option.UserData as IAWActor;
+            SetAttackerParams(null);
             if (Actor != null)
             {
                 var alb = Actor.GetLedger();
@@ -99,8 +108,7 @@ namespace ActorWorkspace.ArcaneLedger
 
                 ALProcessor = alb.Processor;
                 Faction = alb.Faction;
-                attackerParams.CopyFrom(alb.GeneralParam);
-                hasAttackerParams = true;
+                SetAttackerParams(alb.GeneralParam);
                 SerialNumber = ColliderSerialNumberGenerator.GetNext();
             }
         }

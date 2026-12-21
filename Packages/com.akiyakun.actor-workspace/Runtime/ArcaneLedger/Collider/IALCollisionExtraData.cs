@@ -47,6 +47,8 @@ namespace ActorWorkspace.ArcaneLedger
     // ALHitResolver.Add() は、これが値を返せば、攻撃した側の ALProcessor の今の値の代わりに写す
     // MEMO: 撃ってから当たるまでに間がある弾(EMCollisionExtraData)のため。そのあいだに撃ったアクターのモーションが変わると、
     //       ALProcessor の値は次のモーションの値(または既定値)に戻っている
+    // MEMO: EMCollisionExtraData は撃った瞬間(エフェクトを再生したとき)に写すので、弾に効かせるアニメーションのイベント(SetGenFactorA など)は、
+    //       弾のエフェクトのイベントより前に置く(後ろに置いたものは弾に入らない)
     public interface IALAttackerParamsHolder
     {
         // 攻撃した側の汎用パラメータ(撃った瞬間の写しなど。持っていなければ null)
