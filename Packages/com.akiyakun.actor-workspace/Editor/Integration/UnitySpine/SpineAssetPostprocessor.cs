@@ -585,6 +585,13 @@ namespace ActorWorkspace.Editor.UnitySpine
             spineExtraData.IsImportError = false;
             EditorUtility.SetDirty(spineExtraData);
 
+            // コールバックの前に保存しておく
+            // MEMO: ここまでの内容(ProcessFolders のアタッチメントなど)はメモリ上だけにある。コールバックの中でプレハブなどを保存すると、
+            //       Unity が SpineExtraData を取り込み直してディスクの内容(新規なら CreateAsset した直後の空の状態)に戻すことがあり、
+            //       コールバックの後のイベントの変換(ImportAllSpineEventParameters)が BoneFollower の例外で止まって、
+            //       .controller のイベントが Spine 標準の形のまま残っていた(同じフォルダ名で新規の取り込みを繰り返すと 1 回おきに起きた)
+            AssetDatabase.SaveAssetIfDirty(spineExtraData);
+
             // コールバック
             try
             {
