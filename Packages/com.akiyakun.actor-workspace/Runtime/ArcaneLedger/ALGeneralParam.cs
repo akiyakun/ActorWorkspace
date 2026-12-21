@@ -74,6 +74,20 @@ namespace ActorWorkspace.ArcaneLedger
             EventSetMask = 0;
         }
 
+        // source の値(Value・Factor・Delta)と EventSetMask を写す
+        public void CopyFrom(ALGeneralParam source)
+        {
+            for (int i = 0; i < dataArray.Length; i++)
+            {
+                var from = source.dataArray[i];
+                var to = dataArray[i];
+                to.Value = from.Value;
+                to.Factor = from.Factor;
+                to.Delta = from.Delta;
+            }
+            EventSetMask = source.EventSetMask;
+        }
+
         public Data this[int i]
         {
             get

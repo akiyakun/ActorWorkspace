@@ -7,10 +7,11 @@ namespace ActorWorkspace.ArcaneLedger
 {
     // EffectModifier版のIALCollisionExtraData実装(パーティクルの弾など、エフェクトの当たり判定)
     // 撃ったアクターは EffectOption.UserData で渡す
+    // 撃ったアクターの汎用パラメータ(モーション値など)は、再生したとき(撃った瞬間)に写して持つ(IALAttackerParamsHolder)
     //
     // See also: ALCollisionExtraData.cs
     [DisallowMultipleComponent]
-    public class EMCollisionExtraData : EffectModifierComponent, IALCollisionExtraData
+    public class EMCollisionExtraData : EffectModifierComponent, IALCollisionExtraData, IALAttackerParamsHolder
     {
         [Header("EffectModifier版のIALCollisionExtraData実装")]
         [Space(10)]
@@ -61,6 +62,14 @@ namespace ActorWorkspace.ArcaneLedger
         public int Priority => 0;
         #endregion
 
+        #region IALAttackerParamsHolder
+        // 撃ったアクターの汎用パラメータの、再生したとき(OnPrepareToPlay)の写し。撃ったアクターが分からなければ null
+        // MEMO: 弾が飛んでいるあいだに撃ったアクターのモーションが変わっても、撃ったモーションの値で当たる
+        public ALGeneralParam? AttackerParams => hasAttackerParams ? attackerParams : null;
+        readonly ALGeneralParam attackerParams = new();
+        bool hasAttackerParams;
+        #endregion
+
 
         protected override bool OnSetup()
         {
@@ -73,6 +82,7 @@ namespace ActorWorkspace.ArcaneLedger
             ALProcessor = null;
             SerialNumber = 0;
             Faction = 0;
+            hasAttackerParams = false;
             // IntValue = 0;
             // FloatValue = 0.0f;
             // StringValue = string.Empty;
@@ -89,6 +99,8 @@ namespace ActorWorkspace.ArcaneLedger
 
                 ALProcessor = alb.Processor;
                 Faction = alb.Faction;
+                attackerParams.CopyFrom(alb.GeneralParam);
+                hasAttackerParams = true;
                 SerialNumber = ColliderSerialNumberGenerator.GetNext();
             }
         }

@@ -59,6 +59,7 @@
 * 弾の ParticleSystem（Simulation Space は **World**）に、`EMHitBoxDetector` と当たりの情報（`EMCollisionExtraData` の派生）を付ける
   * 当たりの情報の側に `[RequireComponent(typeof(EMHitBoxDetector))]` を付けておくと、1 つ付けるだけで済む
 * 撃ったアクターは `EffectOption.UserData` で渡す（`EMCollisionExtraData` が台帳・陣営・`SerialNumber` を取る）
+  * 撃ったアクターの汎用パラメータ（モーション値など）も、`EMCollisionExtraData` が再生したとき（撃った瞬間）に写して持つ（`IALAttackerParamsHolder`）。`ALHitResolver` は当たったときにこの写しを使うので、弾が飛んでいるあいだに撃ったアクターのモーションが変わっても、撃ったモーションの値で当たる
 * 受ける側は `ALHurtBoxBehaviour`（DetectMode=Main）。知らせた相手の GameObject（弾）のレイヤーが `ALHurtBoxBehaviour.LayerMask` に入っている必要がある
 * 弾の向きは、エフェクトの親の Transform などで決める（`EffectOption` には向きが無い）
 

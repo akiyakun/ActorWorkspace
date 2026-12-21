@@ -11,6 +11,7 @@ namespace ActorWorkspace.ArcaneLedger
     // 3. それ以外は、同じ攻撃(HitKey)の候補を 1 つにまとめる。HurtBox の Priority がいちばん大きいもの(同じなら先に来たもの)を使う
     // 4. ヒット履歴(ALHitHistory)で、当たり直してよいかを確かめてから当たる
     // Add() のときに、攻撃した側と受けた側(ReceiverParams)の汎用パラメータを写しておく(ALHitContact.AttackerParams・ReceiverParams)
+    // 攻撃した側は、当たり判定が IALAttackerParamsHolder で値を持っていればそれ(撃った瞬間の写しなど)、無ければ ALProcessor の今の値
     // MEMO: 確定するのは Update なので、それまでにモーションが変わってモーション値などが戻っても、当たった瞬間の値で計算できる
     // MEMO: 攻撃した側の陣営・ヒット履歴の設定・攻撃の ID・アクター・ALProcessor も Add() のときに写す
     //       (確定までに、攻撃が次のアニメーションで元に戻ったり、弾がプールに戻って中身が消えたり、アクターが消えたりするため)
@@ -80,6 +81,7 @@ namespace ActorWorkspace.ArcaneLedger
             if (hitHistoryMode != ALHitHistoryMode.None && repeatHitInterval <= 0.0f && History.CanHit(hitKey, repeatHitInterval, 0.0f) == false) return false;
 
             var processor = source.ALProcessor;
+            var attackerParams = (source as IALAttackerParamsHolder)?.AttackerParams ?? processor?.GeneralParam;
             candidates.Add(new Candidate()
             {
                 Raw = raw,
@@ -92,9 +94,9 @@ namespace ActorWorkspace.ArcaneLedger
                 AttackId = source.AttackId,
                 Attacker = source.Actor,
                 AttackerProcessor = processor,
-                AttackerParamsOffset = WriteSnapshot(processor?.GeneralParam),
+                AttackerParamsOffset = WriteSnapshot(attackerParams),
                 ReceiverParamsOffset = WriteSnapshot(ReceiverParams),
-                AttackerEventSetMask = processor?.GeneralParam?.EventSetMask ?? 0,
+                AttackerEventSetMask = attackerParams?.EventSetMask ?? 0,
                 ReceiverEventSetMask = ReceiverParams?.EventSetMask ?? 0,
             });
             return true;

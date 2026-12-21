@@ -31,6 +31,12 @@ namespace ActorWorkspace.ArcaneLedger.Tests
 #endif
         }
 
+        // テスト用の、攻撃した側の汎用パラメータを持つ当たり判定の情報(撃った瞬間の写しを持つ弾)
+        class FakeHolderExtraData : FakeExtraData, IALAttackerParamsHolder
+        {
+            public ALGeneralParam? AttackerParams { get; set; }
+        }
+
         // テスト用の ALProcessor(汎用パラメータだけを持つ)
         class FakeProcessor : IALProcessor
         {
@@ -98,6 +104,33 @@ namespace ActorWorkspace.ArcaneLedger.Tests
 
             Assert.IsTrue(resolver.Add(new CollisionContactInfo(CollisionEventType.Trigger2DExit, null!, null!), attacker, null));
             Assert.AreEqual(1, resolver.Resolve(0.0f, ALFaction.All).Count);
+        }
+
+        [Test]
+        public void 当たり判定が持つ汎用パラメータがあればそれを写す()
+        {
+            var attackerProcessor = new FakeProcessor();
+            var resolver = new ALHitResolver();
+            // 撃った瞬間の写し: モーション値 1.5、D(3) をイベントで入れた
+            var fired = new ALGeneralParam();
+            fired[0].Factor = 1.5f;
+            fired.EventSetMask = 1u << 3;
+            var bullet = new FakeHolderExtraData() { ALProcessor = attackerProcessor, AttackerParams = fired };
+            // 当たったときには、撃ったアクターは次のモーションに移っている
+            attackerProcessor.GeneralParam[0].Factor = 2.0f;
+
+            resolver.Add(Raw(), bullet, null);
+            var contacts = resolver.Resolve(0.0f, ALFaction.All);
+
+            Assert.AreEqual(1.5f, contacts[0].AttackerParams.Factor(0));
+            Assert.IsTrue(contacts[0].AttackerParams.IsSetByEvent(3));
+
+            // 持っていなければ ALProcessor の今の値
+            bullet.AttackerParams = null;
+            resolver.Add(Raw(), bullet, null);
+            contacts = resolver.Resolve(0.1f, ALFaction.All);
+            Assert.AreEqual(2.0f, contacts[0].AttackerParams.Factor(0));
+            Assert.IsFalse(contacts[0].AttackerParams.IsSetByEvent(3));
         }
 
         [Test]

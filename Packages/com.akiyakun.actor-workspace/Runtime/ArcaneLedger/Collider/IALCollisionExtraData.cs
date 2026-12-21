@@ -42,5 +42,15 @@ namespace ActorWorkspace.ArcaneLedger
         public bool DebugBreakPause { get; set; }
 #endif
     }
+
+    // 攻撃した側の汎用パラメータ(モーション値など)を、当たり判定の側で持つ(IALCollisionExtraData と一緒に実装する)
+    // ALHitResolver.Add() は、これが値を返せば、攻撃した側の ALProcessor の今の値の代わりに写す
+    // MEMO: 撃ってから当たるまでに間がある弾(EMCollisionExtraData)のため。そのあいだに撃ったアクターのモーションが変わると、
+    //       ALProcessor の値は次のモーションの値(または既定値)に戻っている
+    public interface IALAttackerParamsHolder
+    {
+        // 攻撃した側の汎用パラメータ(撃った瞬間の写しなど。持っていなければ null)
+        public ALGeneralParam? AttackerParams { get; }
+    }
 }
 #nullable restore
