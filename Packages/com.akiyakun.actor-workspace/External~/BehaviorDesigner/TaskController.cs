@@ -10,6 +10,8 @@ namespace Project.BehaviorTask
         public bool Enabled { get; protected set; }
 
         GameObject owner;
+        // Stop() で止めているか(Restart() まで Tick しない)
+        bool isStopped;
         BehaviorTree behaviorTree = null!;
 
         // owner: Actor.ActorDisplay.Main
@@ -40,13 +42,32 @@ namespace Project.BehaviorTask
 
         public void DoUpdate(float deltaTime)
         {
-            if (Enabled == false) return;
+            if (Enabled == false || isStopped) return;
 
             // FIXME: deltaTimeを渡したい
             // FIXME: FixedUpdateしたい場合どうしたら？
             //BehaviorDesigner.Runtime.Behavior
             // マニュアル更新
             BehaviorManager.instance.Tick(behaviorTree);
+        }
+
+        // 実行中のタスクを終わらせて(OnEnd)、ツリーを止める
+        public void Stop()
+        {
+            if (Enabled == false) return;
+            isStopped = true;
+            behaviorTree.DisableBehavior();
+        }
+
+        // ツリーを最初から始め直す
+        // MEMO: 無効な GameObject では始めない。有効に戻ったとき、BehaviorTree が最初から始める(StartWhenEnabled)
+        public void Restart()
+        {
+            if (Enabled == false) return;
+            isStopped = false;
+            if (behaviorTree.isActiveAndEnabled == false) return;
+            behaviorTree.DisableBehavior();
+            behaviorTree.EnableBehavior();
         }
 
         public void SetupParameters(System.Action<IBTTaskController> setupAction)
@@ -72,6 +93,17 @@ namespace Project.BehaviorTask
             };
 
             behaviorTree.SetVariable(key, sharedVariable);
+        }
+
+        public bool TryGetParameter<T>(string key, out T value)
+        {
+            if (Enabled && behaviorTree.GetVariable(key)?.GetValue() is T result)
+            {
+                value = result;
+                return true;
+            }
+            value = default!;
+            return false;
         }
 
 

@@ -61,6 +61,25 @@ namespace ActorWorkspace.ActorBehaviour
             taskController?.SetupParameters(setupAction);
         }
 
+        // ツリーの変数の値を読む(IBTTaskController.TryGetParameter)。ツリーが無い・変数が無いときは false
+        public bool TryGetParameter<T>(string key, out T value)
+        {
+            if (taskController != null) return taskController.TryGetParameter(key, out value);
+            value = default!;
+            return false;
+        }
+
+        // ツリーを止める(IBTTaskController.Stop)。RestartTask() を呼ぶまで、更新しても進まない
+        public void StopTask()
+        {
+            taskController?.Stop();
+        }
+
+        // ツリーを最初から始め直す(IBTTaskController.Restart)。動き始めるのは次の更新から
+        public void RestartTask()
+        {
+            taskController?.Restart();
+        }
 
         #region Event
         public void SendEvent(string name)
