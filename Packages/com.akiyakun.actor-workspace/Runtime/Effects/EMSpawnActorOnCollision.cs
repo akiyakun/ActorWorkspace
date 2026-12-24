@@ -16,6 +16,7 @@ namespace ActorWorkspace
     // MEMO: 1 つの粒からは 1 回だけ出す(跳ねてもう一度着いても出さない)。粒は randomSeed で見分ける(ParticleLandingTracker)
     //       Auto Random Seed をオフにして、前の粒が残っているうちに Play() し直すと、同じ randomSeed の粒が出て見分けられない(後の粒からは出ない)
     // MEMO: EMWrapAround の対象にはしない(EMWrapAround は、スクリプトが付いた ParticleSystem を対象にしない)
+    // MEMO: 同じ粒に EMHitBoxDetector を付けるときは、Terrain Layers を空にする(EMHitBoxDetector が地形に当たった粒を先に消すと、ここに当たりが来ないおそれがある。Unity では確かめていない)
     //
     // See also: Documentation~/Effects/EMSpawnActorOnCollision.md
     public class EMSpawnActorOnCollision : ShurikenModifierComponent
@@ -85,8 +86,11 @@ namespace ActorWorkspace
             if (IsPlayMode == false) return;
 
             // MEMO: 同じ再生の中で Play() し直したときは、もう粒がいないもの(前の粒)の記録を消す(Auto Random Seed がオフだと、同じ randomSeed の粒が出るため)
-            int particleCount = GetParticles();
-            tracker.RetainAlive(particles, particleCount);
+            if (tracker.HasSpawnedSeeds)
+            {
+                int particleCount = GetParticles();
+                tracker.RetainAlive(particles, particleCount);
+            }
 
             var userData = Effect.Option.UserData;
             if (hasPrepared && ReferenceEquals(preparedUserData, userData)) return;
@@ -123,9 +127,15 @@ namespace ActorWorkspace
             // 着いた粒を探すため、今の粒を取る
             int particleCount = GetParticles();
             var particlesToWorld = GetParticlesToWorld(Shuriken);
-            float radiusScale = Shuriken.collision.radiusScale;
+            // MEMO: 粒の大きさは Simulation Space の大きさなので、ワールドの大きさにするため行列の拡大縮小も掛ける
+            var worldScale = particlesToWorld.lossyScale;
+            var collision = Shuriken.collision;
+            float radiusScale = collision.radiusScale * Mathf.Max(Mathf.Abs(worldScale.x), Mathf.Max(Mathf.Abs(worldScale.y), Mathf.Abs(worldScale.z)));
+            // MEMO: 当たったら消える粒(Lifetime Loss が 1 以上)は、当たった時にもう粒の中にいないので探さない。探すと、近くを飛ぶ別の粒をその粒とみなして、その粒が着いたときに出なくなる
+            bool isKilledOnCollision = collision.lifetimeLoss.mode == ParticleSystemCurveMode.Constant && collision.lifetimeLoss.constant >= 1.0f;
             int frame = Time.frameCount;
             // MEMO: 粒が 1 フレームに進む時間は、Simulation Speed と Use Unscaled Time で変わる
+            //       (Maximum Particle Timestep を超えるフレームも、分けて進めるだけで、1 フレームに進む時間は同じ)
             var main = Shuriken.main;
             float simulationDeltaTime = (main.useUnscaledTime ? Time.unscaledDeltaTime : Time.deltaTime) * main.simulationSpeed;
 
@@ -136,7 +146,7 @@ namespace ActorWorkspace
 
                 var point = collisionEvent.intersection;
                 float margin = ParticleMatchMargin + collisionEvent.velocity.magnitude * simulationDeltaTime;
-                uint? seed = ParticleLandingTracker.FindNearestParticleSeed(point, particles, particleCount, particlesToWorld, Shuriken, radiusScale, margin);
+                uint? seed = isKilledOnCollision ? null : ParticleLandingTracker.FindNearestParticleSeed(point, particles, particleCount, particlesToWorld, Shuriken, radiusScale, margin);
                 if (tracker.TryRegister(seed, point, frame, margin) == false) continue;
 
                 for (int k = 0; k < count; k++) request.Spawn(point);
@@ -147,7 +157,8 @@ namespace ActorWorkspace
         int GetParticles()
         {
             int particleCount = Shuriken.particleCount;
-            if (particles.Length < particleCount) particles = new ParticleSystem.Particle[particleCount];
+            // MEMO: 粒が増えるたびに作り直さないように、Max Particles まで入る大きさで作る
+            if (particles.Length < particleCount) particles = new ParticleSystem.Particle[Mathf.Max(particleCount, Shuriken.main.maxParticles)];
             return Shuriken.GetParticles(particles, particleCount);
         }
 

@@ -2,7 +2,7 @@
 using NUnit.Framework;
 using UnityEngine;
 
-namespace ActorWorkspace.ArcaneLedger.Tests
+namespace ActorWorkspace.Tests
 {
     // 弾の粒が着いたところにアクターを出す EffectModifier(EMSpawnActorOnCollision)の、1 つの粒から 1 回だけ出す記録(ParticleLandingTracker)のテスト
     [TestFixture]

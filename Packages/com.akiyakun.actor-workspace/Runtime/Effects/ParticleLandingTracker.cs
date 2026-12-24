@@ -6,9 +6,11 @@ namespace ActorWorkspace
 {
     // 着いた粒から 1 回だけアクターを出すための記録(EMSpawnActorOnCollision)
     // MEMO: OnParticleCollision はどの粒が着いたかを教えないので、着いた位置の近く(当たりの半径 + margin)でいちばん近い粒(randomSeed)を、その粒とみなす
-    //       粒が見つからないまま跳ねる(当たりの半径を計り違えるなど)と、跳ねるたびに出てしまう。近くを別の粒が飛んでいると、その粒を選ぶことがある
+    //       粒が見つからないまま跳ねる(当たりの半径を計り違えるなど)と、跳ねるたびに出てしまう。
+    //       着いた粒が消えて、近くを別の粒が飛んでいると、その粒を選ぶことがある(選んだ粒が後で着いても出ない。当たったら消える粒は、呼ぶ側が探さないようにする)
     //       着いた時に消える粒(Collision の Lifetime Loss が 1 など)は、もう粒の中にいないので見つからない。消えた粒はもう着かないので出してよいが、
     //       同じフレームに 2 つの地形に当たって 2 回来ることがあるので、同じフレームの近い位置(margin 以内)のものは 1 回にする
+    //       (同じフレームに、消える粒が 2 つ近い位置に着いたときも 1 回になる)
     public sealed class ParticleLandingTracker
     {
         readonly HashSet<uint> spawnedSeeds = new();
@@ -16,9 +18,13 @@ namespace ActorWorkspace
         readonly List<Vector3> lostLandings = new();
         int lostLandingsFrame = -1;
 
+        // 出した粒の記録があるか
+        public bool HasSpawnedSeeds => spawnedSeeds.Count > 0;
+
         public void Clear()
         {
             spawnedSeeds.Clear();
+            aliveSeeds.Clear();
             lostLandings.Clear();
             lostLandingsFrame = -1;
         }
