@@ -1,5 +1,6 @@
 #nullable enable
 using NUnit.Framework;
+using UnityEngine;
 using afl;
 using ActorWorkspace.ArcaneLedger.ActorBehaviour;
 
@@ -81,6 +82,21 @@ namespace ActorWorkspace.ArcaneLedger.Tests
             Assert.IsFalse(resolver.Add(new CollisionContactInfo(eventType, null!, null!), attacker, null));
             Assert.AreEqual(0, resolver.PendingCount);
             Assert.AreEqual(0, resolver.Resolve(0.0f, ALFaction.All).Count);
+        }
+
+        [Test]
+        public void 位置は最後に足した候補だけに入る()
+        {
+            var resolver = new ALHitResolver();
+            var attacker = new FakeExtraData() { HitHistoryMode = ALHitHistoryMode.None };
+            var bullet = new CollisionContactInfo(CollisionEventType.ShurikenAtPosition, null!, null!) { Position = new Vector3(1.0f, 2.0f, 0.0f) };
+            resolver.Add(bullet, attacker, null);
+            resolver.Add(new CollisionContactInfo(CollisionEventType.Trigger2DEnter, null!, null!), attacker, null);
+            resolver.SetLastPosition(new Vector3(3.0f, 4.0f, 0.0f));
+
+            var contacts = resolver.Resolve(0.0f, ALFaction.All);
+            Assert.AreEqual(new Vector3(1.0f, 2.0f, 0.0f), contacts[0].Raw.Position);
+            Assert.AreEqual(new Vector3(3.0f, 4.0f, 0.0f), contacts[1].Raw.Position);
         }
 
         [Test]

@@ -59,6 +59,8 @@ namespace ActorWorkspace.ArcaneLedger.ActorBehaviour
         // 購読している当たり判定(購読し直すときに外す)
         readonly List<(ICollisionDetector detector, System.Action<CollisionContactInfo> callback)> subscriptions = new();
         readonly List<ALCollisionExtraData> hurtBoxes = new();
+        // 当たった位置の計算に使う、有効な HurtBox の範囲(CalcHitPosition。使い回す)
+        readonly List<Bounds> hurtBoxBounds = new();
 
         public ALHitResolver Resolver => resolver;
 
@@ -204,7 +206,35 @@ namespace ActorWorkspace.ArcaneLedger.ActorBehaviour
 
             // MEMO: 陣営が当たらない候補は Add() で捨てる(汎用パラメータを写さない)
             resolver.HostileMask = ledger.HostileMask;
-            resolver.Add(info, attacker, hurtBox);
+            if (resolver.Add(info, attacker, hurtBox) == false) return;
+
+            // 位置を持たない通知なら、当たった位置を計算して入れる
+            // MEMO: 確定する Update では、攻撃の当たり判定がもう消えていることがあるので、知らせを受けたときに計算する
+            if (ALHitPosition.HasPosition(info.EventType) == false) resolver.SetLastPosition(CalcHitPosition(info.Other, hurtBox));
+        }
+
+        // hurtBox: 受けた側の HurtBox(分からなければ null。有効な HurtBox すべてから選ぶ)
+        Vector3 CalcHitPosition(GameObject attack, IALCollisionExtraData? hurtBox)
+        {
+            hurtBoxBounds.Clear();
+            int count = hurtBoxes.Count;
+            for (int i = 0; i < count; i++)
+            {
+                var target = hurtBoxes[i];
+                if (hurtBox != null && ReferenceEquals(target, hurtBox) == false) continue;
+                if (TryGetBounds(target.gameObject, out var bounds)) hurtBoxBounds.Add(bounds);
+            }
+            Bounds? attackBounds = TryGetBounds(attack, out var value) ? value : null;
+            return ALHitPosition.Calc(attackBounds, hurtBoxBounds, Actor.GameObject.transform.position);
+        }
+
+        // MEMO: 無効なコライダーの bounds は、原点の大きさ 0 になるので使わない
+        static bool TryGetBounds(GameObject target, out Bounds bounds)
+        {
+            bounds = default;
+            if (target.TryGetComponent<Collider2D>(out var collider) == false || collider.isActiveAndEnabled == false) return false;
+            bounds = collider.bounds;
+            return true;
         }
     }
 }
