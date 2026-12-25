@@ -7,6 +7,7 @@ using afl;
 namespace ActorWorkspace.ArcaneLedger.Tests
 {
     // ALHitPosition(当たった位置の計算)の EditMode テスト
+    [TestFixture]
     public class ALHitPositionTests
     {
         static readonly Vector3 Fallback = new(100.0f, 100.0f, 0.0f);
