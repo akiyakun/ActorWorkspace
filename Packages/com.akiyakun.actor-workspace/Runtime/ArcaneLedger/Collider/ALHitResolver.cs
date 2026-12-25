@@ -1,5 +1,6 @@
 #nullable enable
 using System.Collections.Generic;
+using UnityEngine;
 using afl;
 
 namespace ActorWorkspace.ArcaneLedger
@@ -100,6 +101,16 @@ namespace ActorWorkspace.ArcaneLedger
                 ReceiverEventSetMask = ReceiverParams?.EventSetMask ?? 0,
             });
             return true;
+        }
+
+        // 最後に Add() で足した候補の、当たった位置を入れる(位置を持たない通知のとき。Add() が true を返したすぐあとに呼ぶ)
+        // MEMO: 捨てる候補では位置を計算しないように、Add() と分けている
+        public void SetLastPosition(Vector3 position)
+        {
+            int index = candidates.Count - 1;
+            var candidate = candidates[index];
+            candidate.Raw.Position = position;
+            candidates[index] = candidate;
         }
 
         int WriteSnapshot(ALGeneralParam? source)
